@@ -110,7 +110,7 @@ function RS(u){if(!u||!p)return u;const b=BND[p.parent]||{};return b[u]||u}
 function fixImgs(root){(root.querySelectorAll?root.querySelectorAll('img'):[]).forEach(fx);if(root.tagName=='IMG')fx(root)}
 function fx(im){const s=im.getAttribute('src');if(s&&s.startsWith('assets/')){const r=RS(s);if(r!==s)im.setAttribute('src',r)}}
 new MutationObserver(ms=>{for(const m of ms){if(m.type=='attributes')fx(m.target);else m.addedNodes.forEach(n=>n.nodeType==1&&fixImgs(n))}}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
-async function route(){const [k,view]=CUR.split('/');if(k&&P[k]&&!BND[k]){$('app').innerHTML='<div class="home"><p class="small">Görseller yükleniyor…</p></div>';await lb(k)}
+async function route(){const [k,view]=CUR.split('/');if(k&&P[k]&&!BND[k]){$('app').innerHTML='<div class="home"><p class="small">Görseller yükleniyor…</p></div>';await lb(k);if(CUR.split('/')[0]!==k)return}
  if(!k||!P[k]){p=null;$('pick').value='';home();return}
  if(!p||p.parent!=k){p=P[k];st={c:p.renkler[0],s:0,img:0,face:null,sec:{}};if(p.custom)for(const s in p.custom.sections)st.sec[s]={icon:-1,text:''};if(p.secenek)st.o={s:-1,c:null,m:-1,f:{}}}
  $('q').value=k;$('pick').value=k;view=='calisan'?staff():customer()}
