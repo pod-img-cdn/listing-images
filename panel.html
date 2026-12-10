@@ -639,6 +639,7 @@ async function renderBaski(){ if(!BKB){ $("bkGrid").innerHTML='<p class="hint">�
   $("bkCount").textContent=list.length+" / "+BASKI.length+" dosya"; const lim=list.slice(0,120);
   $("bkGrid").innerHTML=(lim.length?"":'<p class="hint">Eşleşen baskı dosyası yok.</p>')+lim.map(b=>`<div class="card" style="padding:10px;gap:6px"><img src="${BKB[b.th]||""}" alt="${esc(b.kod)}" style="width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:6px;background:${b.ver==="white"?"#222":"#ececec"}"><b style="font-size:14px">${esc(b.kod)} · ${b.ver==="white"?"koyu tişört (white)":b.ver==="black"?"açık tişört (black)":"renkli tişört"}</b><small class="hint">${esc(b.slug.replace(/-/g," "))}</small><small class="hint">${esc(b.tema||"")}${b.risk?" · "+esc(b.risk):""} · ${b.mb} MB</small><small class="hint">${Object.keys(b.canli).length?"Canlı: "+Object.entries(b.canli).map(([m,n])=>m+" ("+n+" SKU)").join(", "):"Canlı SKU yok"}</small><a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">PNG indir ↗</a></div>`).join("")+(list.length>120?`<p class="hint">İlk 120 gösteriliyor; aramayı daralt.</p>`:""); }
 document.addEventListener("input",e=>{ if(e.target&&e.target.id==="bkQ") renderBaski(); });
+setTimeout(()=>{ const h=decodeURIComponent(location.hash.slice(1)); if(h) showView("portal",h); },0);
 /* ---------- boot: opens on a worked example ---------- */
 $("src").textContent=`Printnest · ${DATA.length} ürün · ${DESIGNS.length} hazır tasarım · ${FETCHED}`;
 fillBrands();
