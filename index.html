@@ -42,7 +42,7 @@ ul.b{padding-left:18px}ul.b li{margin-bottom:6px;line-height:1.4}
 .slot{position:absolute;display:flex;align-items:flex-end;justify-content:center}
 .slot img{max-width:100%;max-height:100%;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.35))}
 .txt{position:absolute;display:flex;align-items:center;justify-content:center;font-family:Georgia,'Times New Roman',serif;color:#1E1E1E;white-space:nowrap;overflow:hidden}
-.hl{outline:3px dashed #E77600;outline-offset:2px}.txt.hl{outline-offset:-4px}
+.cpl{font:inherit;font-size:13px;padding:6px 10px;border:1px solid #888;border-radius:6px;background:#fff;color:#111;cursor:pointer;margin-left:6px}.hl{outline:3px dashed #E77600;outline-offset:2px}.txt.hl{outline-offset:-4px}
 .opts{padding:18px 20px;overflow:auto}.opts h2{font-size:20px;margin:0 0 4px}
 .step{border:1px solid #D5D9D9;border-radius:8px;margin:12px 0;overflow:hidden}
 .step .hd{background:#F0F2F2;padding:10px 12px;font-weight:bold;display:flex;justify-content:space-between;cursor:pointer}
@@ -220,7 +220,8 @@ function bilgiDosyalari(){const L=[];
  L.push(['Bilgiler/SKU_Fiyat.csv','sku,renk,beden,fiyat\n'+(p.child||[]).map(c=>[c.sku,c.renk,c.beden,c.fiyat].join(',')).join('\n')+'\n']);
  L.push(['Bilgiler/Gorsel_URLleri.txt',Object.entries(p.gallery_gh||{}).map(([c,u])=>c+'\n'+u.join('\n')).join('\n\n')+'\n']);
  return L}
-function pkz(g,txt,cls){const L=(p.paket_zip||{}).hepsi||[];return L.map((z,i)=>`<a class="${cls}" href="${esc(z.url)}" target="_blank" rel="noopener">${txt}${L.length>1?' — parça '+(i+1)+'/'+L.length:''} (zip, ${z.mb} MB)</a>`).join(' ')}
+function pkz(g,txt,cls){const L=(p.paket_zip||{}).hepsi||[];return L.map((z,i)=>`<a class="${cls}" href="${esc(z.url)}" target="_blank" rel="noopener">${txt}${L.length>1?' — parça '+(i+1)+'/'+L.length:''} (zip, ${z.mb} MB)</a> <button class="cpl" onclick="cpLink(this,'${esc(z.url)}')">Linki kopyala</button>`).join(' ')+(L.length?'<div class="small">Açılmazsa "Linki kopyala"ya bas, tarayıcının adres çubuğuna yapıştır.</div>':'')}
+function cpLink(b,u){const ok=()=>{b.textContent='Kopyalandı ✓';setTimeout(()=>b.textContent='Linki kopyala',2000)};try{navigator.clipboard.writeText(u).then(ok).catch(()=>{prompt('Linki kopyala:',u)})}catch(e){prompt('Linki kopyala:',u)}}
 async function paket(g){const m=$('pkmsg');m.hidden=false;const say=x=>m.textContent=x;
  if(!window.JSZip){say('Paket aracı yüklenemedi; sayfayı yenileyip tekrar dene.');return}
  if(!DL){say('Bu görünümde indirme kapalı. Sayfayı claude.ai üzerinde, bilgisayardan aç.');return}
