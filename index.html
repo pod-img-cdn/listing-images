@@ -113,7 +113,7 @@ a.slot:hover{border-color:var(--accent)}
 
 <header class="bar gut">
   <div class="bar-in">
-    <h1>Amazon Listing Paneli</h1><span class="vtabs"><button class="vt on" data-v="is">Listing Hazırlık</button><button class="vt" data-v="portal">Listing Portalı</button><button class="vt" data-v="chart">Sabit Chartlar</button><button class="vt" data-v="baski">Baskı Dosyaları</button></span>
+    <h1>Amazon Listing Paneli</h1><span class="vtabs"><button class="vt on" data-v="is">Listing Hazırlık</button><button class="vt" data-v="portal">Listing Portalı</button><button class="vt" data-v="chart">Sabit Chartlar</button><button class="vt" data-v="baski">Baskı Dosyaları</button><button class="vt" data-v="trend">Günün Trend Tasarımı</button></span>
     <span class="src" id="src"></span>
     <span class="sp"></span>
     <button class="primary" id="copyOrder">Listing bilgilerini kopyala</button>
@@ -295,6 +295,15 @@ a.slot:hover{border-color:var(--accent)}
     <p class="hint">Sabit tasarımlı listinglerin baskı dosyaları. SKU'yu (ör. MD-2XL-BLACK-64000-NV0106), tasarım kodunu (NV0106) veya slogandan bir kelimeyi yaz. "PNG indir" tam boy baskı dosyasını açar (sağ tık → Kaydet). white = koyu tişört, black = açık tişört.</p>
     <input id="bkQ" placeholder="SKU, tasarım kodu veya kelime…" style="width:100%;max-width:520px;padding:10px 12px;font-size:15px">
     <div id="bkGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:12px"></div>
+  </div>
+</section>
+
+<section id="trendView" class="wrap gut" hidden>
+  <div class="card"><h2>Günün Trend Tasarımı<span class="v" id="trCount"></span></h2>
+    <p class="hint">Grok'un her gün bulduğu trend tasarımlar. Kod GR + ay + gün + sıra (ör. GR12111 = 11 Aralık, 1. tasarım). "PNG indir" tam boy baskı dosyasını açar (sağ tık → Kaydet); white = koyu ürün, black = açık ürün. Mockuplar hazırsa altta görünür.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><select id="trDate" style="padding:8px 10px;font-size:15px"></select>
+      <input id="trQ" placeholder="Kod (GR12111) veya kelime…" style="flex:1;min-width:220px;max-width:420px;padding:9px 12px;font-size:15px"></div>
+    <div id="trList" style="display:flex;flex-direction:column;gap:14px;margin-top:12px"></div>
   </div>
 </section>
 
@@ -613,6 +622,7 @@ function showView(v,parent){ document.querySelectorAll(".vt").forEach(b=>b.class
   document.querySelector("main.wrap").hidden=v!=="is"; $("portalView").hidden=v!=="portal"; $("copyOrder").hidden=v!=="is";
   $("chartView").hidden=v!=="chart"; if(v==="chart"&&!$("chGrid").children.length) renderCharts();
   $("baskiView").hidden=v!=="baski"; if(v==="baski") renderBaski();
+  $("trendView").hidden=v!=="trend"; if(v==="trend") renderTrend();
   if(v==="portal"){ const f=$("portalFrame"), want="portal.html"+(parent?"#"+parent:""); if(parent||!f.getAttribute("src")) f.setAttribute("src",want); } }
 document.querySelectorAll(".vt").forEach(b=>b.onclick=()=>showView(b.dataset.v));
 const CHARTS=[{"kat": "icon_chart", "katAd": "Icon chart", "ad": "RB01 RB18 Icon Chart", "src": "charts/icon_chart/RB01-RB18-Icon-Chart.jpg", "w": 2000, "h": 2600, "kb": 824}, {"kat": "monogram_chart", "katAd": "Monogram chart", "ad": "RBTEXT 1 24 Design Chart", "src": "charts/monogram_chart/RBTEXT-1-24-Design-Chart.jpg", "w": 2400, "h": 1694, "kb": 455}, {"kat": "monogram_chart", "katAd": "Monogram chart", "ad": "RBTEXT 1 24 Listing Gorseli", "src": "charts/monogram_chart/RBTEXT-1-24-Listing-Gorseli.jpg", "w": 2000, "h": 2600, "kb": 1251}, {"kat": "monogram_chart", "katAd": "Monogram chart", "ad": "RBTEXT 1 24 Tshirt Monogram Chart", "src": "charts/monogram_chart/RBTEXT-1-24-Tshirt-Monogram-Chart.jpg", "w": 2000, "h": 2600, "kb": 1521}, {"kat": "size_chart", "katAd": "Size chart", "ad": "ComfortColors 1717 24 Renk S 3XL Color Size 2000x2600", "src": "charts/size_chart/ComfortColors-1717-24-Renk-S-3XL-Color-Size-2000x2600.jpg", "w": 2000, "h": 2600, "kb": 466}, {"kat": "size_chart", "katAd": "Size chart", "ad": "ComfortColors 1717 Color Size 2000x2600", "src": "charts/size_chart/ComfortColors-1717-Color-Size-2000x2600.jpg", "w": 2000, "h": 2600, "kb": 436}, {"kat": "size_chart", "katAd": "Size chart", "ad": "Gildan 18000 Color Size 2000x2600", "src": "charts/size_chart/Gildan-18000-Color-Size-2000x2600.jpg", "w": 2000, "h": 2600, "kb": 651}, {"kat": "size_chart", "katAd": "Size chart", "ad": "Gildan 18000 Sweatshirt Size Chart 2000x2600", "src": "charts/size_chart/Gildan-18000-Sweatshirt-Size-Chart-2000x2600.jpg", "w": 2000, "h": 2600, "kb": 524}, {"kat": "size_chart", "katAd": "Size chart", "ad": "Gildan 64000 Color Size 2000x2600", "src": "charts/size_chart/Gildan-64000-Color-Size-2000x2600.jpg", "w": 2000, "h": 2600, "kb": 403}, {"kat": "size_chart", "katAd": "Size chart", "ad": "IND280MOCK Mock Neck Size Chart 2000x2600", "src": "charts/size_chart/IND280MOCK-Mock-Neck-Size-Chart-2000x2600.jpg", "w": 2000, "h": 2600, "kb": 440}, {"kat": "size_chart", "katAd": "Size chart", "ad": "R102 Robe Size and Color Guide", "src": "charts/size_chart/R102-Robe-Size-and-Color-Guide.jpg", "w": 2000, "h": 2600, "kb": 380}, {"kat": "size_chart", "katAd": "Size chart", "ad": "Tshirt 18 Renk Color Size Chart 2000x2000", "src": "charts/size_chart/Tshirt-18-Renk-Color-Size-Chart-2000x2000.jpg", "w": 2000, "h": 2000, "kb": 387}, {"kat": "tasarim_chart", "katAd": "Tasarım chart", "ad": "FE0010 D1 D13 Design Chart", "src": "charts/tasarim_chart/FE0010-D1-D13-Design-Chart.jpg", "w": 2000, "h": 2600, "kb": 1677}, {"kat": "tasarim_chart", "katAd": "Tasarım chart", "ad": "Faith Fleece 65 Design Chart", "src": "charts/tasarim_chart/Faith-Fleece-65-Design-Chart.jpg", "w": 2000, "h": 2600, "kb": 1255}];
@@ -638,8 +648,26 @@ async function renderBaski(){ if(!BKB){ $("bkGrid").innerHTML='<p class="hint">�
   let list=BASKI.filter(b=>!q||(code?b.kod===code:(b.kod.toLowerCase().includes(q)||b.slug.includes(q.replace(/\s+/g,"-"))||(b.tema||"").toLowerCase().includes(q))));
   $("bkCount").textContent=list.length+" / "+BASKI.length+" dosya"; const lim=list.slice(0,120);
   $("bkGrid").innerHTML=(lim.length?"":'<p class="hint">Eşleşen baskı dosyası yok.</p>')+lim.map(b=>`<div class="card" style="padding:10px;gap:6px"><img src="${BKB[b.th]||""}" alt="${esc(b.kod)}" style="width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:6px;background:${b.ver==="white"?"#222":"#ececec"}"><b style="font-size:14px">${esc(b.kod)} · ${b.ver==="white"?"koyu tişört (white)":b.ver==="black"?"açık tişört (black)":"renkli tişört"}</b><small class="hint">${esc(b.slug.replace(/-/g," "))}</small><small class="hint">${esc(b.tema||"")}${b.risk?" · "+esc(b.risk):""} · ${b.mb} MB</small><small class="hint">${Object.keys(b.canli).length?"Canlı: "+Object.entries(b.canli).map(([m,n])=>m+" ("+n+" SKU)").join(", "):"Canlı SKU yok"}</small><a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">PNG indir ↗</a></div>`).join("")+(list.length>120?`<p class="hint">İlk 120 gösteriliyor; aramayı daralt.</p>`:""); }
-document.addEventListener("input",e=>{ if(e.target&&e.target.id==="bkQ") renderBaski(); });
-setTimeout(()=>{ const h=decodeURIComponent(location.hash.slice(1)); if(h) showView("portal",h); },0);
+document.addEventListener("input",e=>{ if(e.target&&e.target.id==="bkQ") renderBaski(); if(e.target&&(e.target.id==="trQ"||e.target.id==="trDate")) renderTrend(); });
+document.addEventListener("change",e=>{ if(e.target&&e.target.id==="trDate") renderTrend(); });
+const TREND=[];
+
+let TRB=null;
+async function renderTrend(){ if(!TRB){ $("trList").innerHTML='<p class="hint">Önizlemeler yükleniyor…</p>';
+    try{ TRB=await (await fetch("trend/bundle.json")).json(); }catch(e){ TRB={}; } }
+  const ds=[...new Set(TREND.map(t=>t.tarih))], sel=$("trDate");
+  if(!sel.options.length){ sel.innerHTML='<option value="">Tüm günler</option>'+ds.map(d=>`<option>${d}</option>`).join(""); if(ds.length) sel.value=ds[0]; }
+  const q=($("trQ").value||"").trim().toLowerCase(), day=sel.value;
+  const list=TREND.filter(t=>(q?(t.kod.toLowerCase().includes(q)||(t.slogan+" "+t.tema).toLowerCase().includes(q)):(!day||t.tarih===day)));
+  $("trCount").textContent=list.length+" tasarım";
+  const img=(k,bg)=>`<img src="${TRB[k]||""}" style="width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:6px;background:${bg}">`;
+  $("trList").innerHTML=(list.length?"":'<p class="hint">Bu gün için trend tasarım yok.</p>')+list.map(t=>`<div class="card" style="padding:12px;gap:8px">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:17px">${esc(t.kod)} · ${esc(t.slogan)}</b><small class="hint">${esc(t.tarih)} · ${esc(t.tema)} · ${esc(t.kitle)} · ${esc(t.yontem)} · ${esc(t.blank)}</small></div>
+    ${t.neden?`<small class="hint">Neden trend: ${esc(t.neden)}</small>`:""}${t.renk&&t.renk.length?`<small class="hint">Renk önerisi: ${esc(t.renk.join(", "))}</small>`:""}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px">${t.baski.map(b=>`<div>${img(b.th,b.ver==="white"?"#222":"#ececec")}<a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">${esc(t.kod)}_${b.ver}.png indir ↗</a> <small class="hint">${b.mb} MB</small></div>`).join("")}</div>
+    ${t.mock.length?`<b>Mockuplar</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px">${t.mock.map(m=>`<a href="${esc(m.url)}" target="_blank" rel="noopener" title="${esc(m.ad)}">${img(m.th,"#fff")}<small class="hint">${m.tip==="main"?"Main":"Ek"} · ${esc(m.ad.replace(t.kod+"_",""))}</small></a>`).join("")}</div>`:'<small class="hint">Mockup henüz yok.</small>'}
+  </div>`).join(""); }
+setTimeout(()=>{ const h=decodeURIComponent(location.hash.slice(1)); if(h==="trend") showView("trend"); else if(h) showView("portal",h); },0);
 /* ---------- boot: opens on a worked example ---------- */
 $("src").textContent=`Printnest · ${DATA.length} ürün · ${DESIGNS.length} hazır tasarım · ${FETCHED}`;
 fillBrands();
