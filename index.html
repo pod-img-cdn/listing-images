@@ -300,12 +300,18 @@ a.slot:hover{border-color:var(--accent)}
 
 <section id="trendView" class="wrap gut" hidden>
   <div class="card"><h2>Günün Trend Tasarımı<span class="v" id="trCount"></span></h2>
-    <p class="hint">Grok'un her gün bulduğu trend tasarımlar. Kod GR + ay + gün + sıra (ör. GR12111 = 11 Aralık, 1. tasarım). "PNG indir" tam boy baskı dosyasını açar (sağ tık → Kaydet); white = koyu ürün, black = açık ürün. Mockuplar hazırsa altta görünür.</p>
+    <p class="hint">Grok'un her gün bulduğu trend tasarımlar. Kod GR + ay + gün + sıra (ör. GR12111 = 11 Aralık, 1. tasarım). Görsele tıklayınca panelin içinde büyük açılır (baskı dosyası dama desenli zeminde, şeffaflık görünür). "PNG indir" 4500×5400 şeffaf baskı dosyasını açar (sağ tık → Kaydet); white = koyu ürün, black = açık ürün. Main ve Additional mockuplar altta.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><select id="trDate" style="padding:8px 10px;font-size:15px"></select>
       <input id="trQ" placeholder="Kod (GR12111) veya kelime…" style="flex:1;min-width:220px;max-width:420px;padding:9px 12px;font-size:15px"></div>
     <div id="trList" style="display:flex;flex-direction:column;gap:14px;margin-top:12px"></div>
   </div>
+  <div id="trLb" hidden onclick="if(event.target===this)this.hidden=true" style="position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:50;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px">
+    <img id="trLbImg" alt="" style="max-width:96vw;max-height:84vh;object-fit:contain;border-radius:6px;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/24px 24px">
+    <div style="color:#fff;display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center"><b id="trLbAd"></b>
+      <a id="trLbLink" target="_blank" rel="noopener" style="color:#9cf">Tam boy dosya ↗</a><button onclick="$('trLb').hidden=true" style="padding:6px 14px">Kapat ✕</button></div>
+  </div>
 </section>
+<style>#trLb:not([hidden]){display:flex}</style>
 
 <div class="modal" id="modal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTitle">
@@ -652,7 +658,10 @@ document.addEventListener("input",e=>{ if(e.target&&e.target.id==="bkQ") renderB
 document.addEventListener("change",e=>{ if(e.target&&e.target.id==="trDate") renderTrend(); });
 const TREND=[];
 
-let TRB=null;
+let TRB=null; const TRBIG={};
+async function trBuyuk(t,k,ad,url){ const lb=$("trLb"); lb.hidden=false; $("trLbImg").removeAttribute("src"); $("trLbImg").style.background=/_white\.png$/.test(ad)?"repeating-conic-gradient(#333 0 25%,#222 0 50%) 0 0/24px 24px":/\.png$/.test(ad)?"repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/24px 24px":"#fff"; $("trLbAd").textContent=ad+" (yükleniyor…)"; $("trLbLink").href=url;
+  if(!TRBIG[t]){ try{ TRBIG[t]=await (await fetch("trend/"+t+".json")).json(); }catch(e){ TRBIG[t]={}; } }
+  $("trLbImg").src=TRBIG[t][k]||""; $("trLbAd").textContent=ad; }
 async function renderTrend(){ if(!TRB){ $("trList").innerHTML='<p class="hint">Önizlemeler yükleniyor…</p>';
     try{ TRB=await (await fetch("trend/bundle.json")).json(); }catch(e){ TRB={}; } }
   const ds=[...new Set(TREND.map(t=>t.tarih))], sel=$("trDate");
@@ -664,8 +673,8 @@ async function renderTrend(){ if(!TRB){ $("trList").innerHTML='<p class="hint">�
   $("trList").innerHTML=(list.length?"":'<p class="hint">Bu gün için trend tasarım yok.</p>')+list.map(t=>`<div class="card" style="padding:12px;gap:8px">
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:17px">${esc(t.kod)} · ${esc(t.slogan)}</b><small class="hint">${esc(t.tarih)} · ${esc(t.tema)} · ${esc(t.kitle)} · ${esc(t.yontem)} · ${esc(t.blank)}</small></div>
     ${t.neden?`<small class="hint">Neden trend: ${esc(t.neden)}</small>`:""}${t.renk&&t.renk.length?`<small class="hint">Renk önerisi: ${esc(t.renk.join(", "))}</small>`:""}
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px">${t.baski.map(b=>`<div>${img(b.th,b.ver==="white"?"#222":"#ececec")}<a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">${esc(t.kod)}_${b.ver}.png indir ↗</a> <small class="hint">${b.mb} MB</small></div>`).join("")}</div>
-    ${t.mock.length?`<b>Mockuplar</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px">${t.mock.map(m=>`<a href="${esc(m.url)}" target="_blank" rel="noopener" title="${esc(m.ad)}">${img(m.th,"#fff")}<small class="hint">${m.tip==="main"?"Main":"Ek"} · ${esc(m.ad.replace(t.kod+"_",""))}</small></a>`).join("")}</div>`:'<small class="hint">Mockup henüz yok.</small>'}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px">${t.baski.map(b=>`<div><a href="javascript:void 0" onclick='trBuyuk(${JSON.stringify(t.tarih)},${JSON.stringify(b.big)},${JSON.stringify(t.kod+"_"+b.ver+".png")},${JSON.stringify(b.url)})'>${img(b.th,b.ver==="white"?"#222":"#ececec")}</a><a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">${esc(t.kod)}_${b.ver}.png indir ↗</a> <small class="hint">${b.mb} MB</small></div>`).join("")}</div>
+    ${t.mock.length?`<b>Mockuplar</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px">${t.mock.map(m=>`<a href="javascript:void 0" title="${esc(m.ad)}" onclick='trBuyuk(${JSON.stringify(t.tarih)},${JSON.stringify(m.big)},${JSON.stringify(m.ad)},${JSON.stringify(m.url)})'>${img(m.th,"#fff")}<small class="hint">${m.tip==="main"?"Main":"Ek"} · ${esc(m.ad.replace(t.kod+"_",""))}</small></a>`).join("")}</div>`:'<small class="hint">Mockup henüz yok.</small>'}
   </div>`).join(""); }
 setTimeout(()=>{ const h=decodeURIComponent(location.hash.slice(1)); if(h==="trend") showView("trend"); else if(h) showView("portal",h); },0);
 /* ---------- boot: opens on a worked example ---------- */
