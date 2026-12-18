@@ -19,6 +19,7 @@
   .izgara{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:12px}
   .izgara img{width:100%;border-radius:8px;display:block}
   table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #eee;font-size:14px}
+  #liste tr{cursor:pointer}#liste tr:hover td{background:#eff6ff}#liste tr.sec td{background:#dbeafe}
   code{background:#f1f5f9;padding:1px 5px;border-radius:4px}
   .gizli{display:none}
 </style>
@@ -29,9 +30,14 @@
   <div id="hata" class="hata gizli"></div>
 
   <div class="kart">
-    <label for="sku">Siparişin SKU kodu (child veya parent)</label>
-    <input id="sku" placeholder="RU-2XL-BLACK-64000-DTF-ICEMANCUSTOM" autofocus>
-    <button id="ac">Ürünü aç</button>
+    <label for="sku">Ara: SKU (tam ya da bir parçası), tasarım kodu veya kelime</label>
+    <input id="sku" placeholder="ör. iceman · football · RU-2XL-BLACK-64000-DTF-ICEMANCUSTOM" autofocus autocomplete="off">
+    <span class="gri">Yazdıkça aşağıdaki liste süzülür. Bir ürüne tıklayın ya da tek sonuç kaldıysa Enter'a basın.</span>
+  </div>
+
+  <div id="listeKart" class="kart">
+    <b>Ürünler</b> <span class="gri" id="listeSay"></span>
+    <table id="liste"></table>
   </div>
 
   <div id="urunKart" class="kart gizli">
@@ -49,11 +55,6 @@
     <div class="izgara" id="onizlemeler"></div>
   </div>
 
-  <div id="listeKart" class="kart">
-    <b>Tanımlı ürünler</b>
-    <table id="liste"></table>
-    <p class="gri">Siparişteki SKU'yu yazın; ürün, o listingde müşteriden alınan bilgilerle açılır.</p>
-  </div>
 </main>
 
 <script>
@@ -71,7 +72,27 @@ function hata(m){ const e=$("hata"); e.textContent=m||""; e.classList.toggle("gi
 
 async function yukleIndex(){
   INDEX = await (await fetch("urunler/index.json",{cache:"no-store"})).json();
-  $("liste").innerHTML = INDEX.map(u=>`<tr><td><code>${u.parent_sku}</code></td><td>${u.ad}</td><td>${u.alanlar.join(", ")}</td></tr>`).join("");
+  listele();
+}
+
+// Free search: every typed word must appear somewhere in the product's text (SKU, name, store, code…).
+// A full child SKU also matches through its design code.
+const norm = t => (t||"").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i");
+function eslesen(q){
+  const r = parentBul(q.trim().toUpperCase().replace(/\s+/g,""));
+  if (r) return INDEX.filter(u=>u.parent_sku.toUpperCase()===r.parent);
+  const kel = norm(q).split(/[\s,;]+/).filter(Boolean);
+  if (!kel.length) return INDEX;
+  return INDEX.filter(u=>{ const t = norm([u.parent_sku, u.ad, u.magaza, (u.alanlar||[]).join(" "), u.ara||""].join(" "));
+    return kel.every(k => t.includes(k) || t.replace(/[-_]/g,"").includes(k.replace(/[-_]/g,""))); });
+}
+function listele(){
+  const q = $("sku").value, l = eslesen(q);
+  $("listeSay").textContent = q.trim() ? `${l.length} / ${INDEX.length} ürün` : `${INDEX.length} ürün`;
+  $("liste").innerHTML = l.length ? l.map(u=>`<tr data-p="${u.parent_sku}" class="${u.parent_sku===PARENT?"sec":""}"><td><code>${u.parent_sku}</code></td><td>${u.ad}</td><td>${u.magaza||""}</td><td class="gri">${(u.alanlar||[]).join(", ")}</td></tr>`).join("")
+    : `<tr><td class="gri">Eşleşen ürün yok. Bu listingin customization ayarı henüz eklenmemiş olabilir.</td></tr>`;
+  document.querySelectorAll("#liste tr[data-p]").forEach(tr=>tr.onclick=()=>urunAc(tr.dataset.p));
+  return l;
 }
 
 // Child or parent SKU -> parent. <PREFIX>-<SIZE>-<COLOR>-<BLANK>-<METHOD>-<CODE> -> <PREFIX>-<METHOD>-<CODE>
@@ -89,13 +110,16 @@ function parentBul(sku){
   return null;
 }
 
-async function urunAc(){
+async function urunAc(secilen){
   hata(); $("sonucKart").classList.add("gizli");
-  SKU = $("sku").value.trim().toUpperCase().replace(/\s+/g,"");
-  if (!SKU) return hata("SKU girin.");
-  const r = parentBul(SKU);
-  if (!r) { $("urunKart").classList.add("gizli"); return hata(`${SKU} için tanımlı ürün yok. Bu listingin customization ayarı henüz eklenmemiş.`); }
+  const yazilan = $("sku").value.trim().toUpperCase().replace(/\s+/g,"");
+  let r = secilen ? {parent:secilen, renk:null} : parentBul(yazilan);
+  if (secilen){ const c = parentBul(yazilan); if (c && c.parent===secilen) r = c; }   // keep the shirt colour of a typed child SKU
+  if (!r){ const l = eslesen($("sku").value); if (l.length===1) r = {parent:l[0].parent_sku, renk:null};
+    else return hata(l.length ? "Birden fazla ürün eşleşti; listeden birini seçin." : "Eşleşen ürün yok."); }
   PARENT = r.parent; RENK = r.renk;
+  SKU = (r.renk || yazilan===PARENT) ? yazilan : PARENT;
+  listele();
   URUN = await (await fetch(`urunler/${PARENT}.json`,{cache:"no-store"})).json();
   $("urunBaslik").innerHTML = `<b>${URUN.ad}</b> · <code>${PARENT}</code> · ${URUN.magaza}` + (RENK?` · tişört: <b>${RENK}</b>`:"");
   $("urunNot").textContent = URUN.not || "";
@@ -107,7 +131,7 @@ async function urunAc(){
     return `<label for="f_${a.id}">${a.etiket}${a.zorunlu?" *":""}</label><input id="f_${a.id}" maxlength="${a.max||100}">`+
       `<span class="gri">${ipucu}</span>`;
   }).join("");
-  $("urunKart").classList.remove("gizli"); $("listeKart").classList.add("gizli");
+  $("urunKart").classList.remove("gizli");
   fontYukle(URUN.google_fonts||[]);
   const ilk = URUN.alanlar.find(a=>a.tip!=="secim"); if (ilk) $("f_"+ilk.id).focus();
 }
@@ -285,7 +309,7 @@ async function olustur(){
   btn.disabled = false; btn.textContent = "Baskı dosyalarını oluştur";
 }
 
-$("ac").onclick = urunAc;
+$("sku").addEventListener("input", ()=>listele());
 $("sku").addEventListener("keydown", e=>{ if (e.key==="Enter") urunAc(); });
 $("olustur").onclick = olustur;
 yukleIndex().then(()=>{ const q = new URLSearchParams(location.search).get("sku"); if (q){ $("sku").value=q; urunAc(); } })
