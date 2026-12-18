@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PNG Generator</title>
+<style>
+  body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f4f6;color:#111;margin:0}
+  header{background:#111827;color:#fff;padding:14px 24px;font-size:18px;font-weight:600}
+  main{max-width:1100px;margin:24px auto;padding:0 16px}
+  .kart{background:#fff;border-radius:10px;padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 3px #0001}
+  label{display:block;font-weight:600;margin:12px 0 4px}
+  input,select{font-size:16px;padding:9px 10px;border:1px solid #cbd5e1;border-radius:7px;width:100%;box-sizing:border-box}
+  button{background:#2563eb;color:#fff;border:0;border-radius:7px;padding:10px 18px;font-size:15px;cursor:pointer;margin-top:14px;margin-right:8px}
+  button:disabled{background:#94a3b8;cursor:wait}
+  .gri{color:#6b7280;font-size:13px}
+  .hata{background:#fee2e2;color:#991b1b;padding:10px 12px;border-radius:7px}
+  .ok{background:#dcfce7;color:#166534;padding:10px 12px;border-radius:7px}
+  .izgara{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:12px}
+  .izgara img{width:100%;border-radius:8px;display:block}
+  table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #eee;font-size:14px}
+  code{background:#f1f5f9;padding:1px 5px;border-radius:4px}
+  .gizli{display:none}
+</style>
+</head>
+<body>
+<header>PNG Generator</header>
+<main>
+  <div id="hata" class="hata gizli"></div>
+
+  <div class="kart">
+    <label for="sku">Siparişin SKU kodu (child veya parent)</label>
+    <input id="sku" placeholder="RU-2XL-BLACK-64000-DTF-ICEMANCUSTOM" autofocus>
+    <button id="ac">Ürünü aç</button>
+  </div>
+
+  <div id="urunKart" class="kart gizli">
+    <div id="urunBaslik"></div>
+    <p class="gri" id="urunNot"></p>
+    <label for="siparis">Sipariş no (isteğe bağlı, dosya adına girer)</label>
+    <input id="siparis" placeholder="113-1234567-1234567">
+    <div id="alanlar"></div>
+    <button id="olustur">Baskı dosyalarını oluştur</button>
+  </div>
+
+  <div id="sonucKart" class="kart gizli">
+    <p class="ok">Baskı dosyaları hazır (4500×5400 px, 300 dpi, şeffaf PNG).</p>
+    <div id="indirmeler"></div>
+    <div class="izgara" id="onizlemeler"></div>
+  </div>
+
+  <div id="listeKart" class="kart">
+    <b>Tanımlı ürünler</b>
+    <table id="liste"></table>
+    <p class="gri">Siparişteki SKU'yu yazın; ürün, o listingde müşteriden alınan bilgilerle açılır.</p>
+  </div>
+</main>
+
+<script>
+"use strict";
+// Inside the Custom Baskı Dosyaları hub the hub already shows the title
+if (window.self !== window.top) document.querySelector("header").style.display = "none";
+// Shirt colours for the preview only (colour part of a child SKU)
+const SHIRT = {BLACK:"#141414",WHITE:"#f4f4f4",NAVY:"#1d2740",RED:"#b3192b",FOREST:"#244a33",SAND:"#d8c7a4",
+  SPORTGREY:"#9a9a9a",MAROON:"#5a1a24",ROYAL:"#2b4fa8",CHARCOAL:"#3a3a3c"};
+const $ = id => document.getElementById(id);
+let INDEX = [], URUN = null, PARENT = null, RENK = null, SKU = "";
+const tabanCache = {};
+
+function hata(m){ const e=$("hata"); e.textContent=m||""; e.classList.toggle("gizli",!m); }
+
+async function yukleIndex(){
+  INDEX = await (await fetch("urunler/index.json",{cache:"no-store"})).json();
+  $("liste").innerHTML = INDEX.map(u=>`<tr><td><code>${u.parent_sku}</code></td><td>${u.ad}</td><td>${u.alanlar.join(", ")}</td></tr>`).join("");
+}
+
+// Child or parent SKU -> parent. <PREFIX>-<SIZE>-<COLOR>-<BLANK>-<METHOD>-<CODE> -> <PREFIX>-<METHOD>-<CODE>
+function parentBul(sku){
+  const ps = INDEX.map(u=>u.parent_sku.toUpperCase());
+  if (ps.includes(sku)) return {parent:sku, renk:null};
+  const p = sku.split("-");
+  if (p.length >= 4){
+    const renk = p.length >= 6 ? p[2] : null;
+    const aday = `${p[0]}-${p[p.length-2]}-${p[p.length-1]}`;
+    if (ps.includes(aday)) return {parent:aday, renk};
+    const k = ps.find(x=>{const q=x.split("-"); return q[0]===p[0] && q[q.length-1]===p[p.length-1];});
+    if (k) return {parent:k, renk};
+  }
+  return null;
+}
+
+async function urunAc(){
+  hata(); $("sonucKart").classList.add("gizli");
+  SKU = $("sku").value.trim().toUpperCase().replace(/\s+/g,"");
+  if (!SKU) return hata("SKU girin.");
+  const r = parentBul(SKU);
+  if (!r) { $("urunKart").classList.add("gizli"); return hata(`${SKU} için tanımlı ürün yok. Bu listingin customization ayarı henüz eklenmemiş.`); }
+  PARENT = r.parent; RENK = r.renk;
+  URUN = await (await fetch(`urunler/${PARENT}.json`,{cache:"no-store"})).json();
+  $("urunBaslik").innerHTML = `<b>${URUN.ad}</b> · <code>${PARENT}</code> · ${URUN.magaza}` + (RENK?` · tişört: <b>${RENK}</b>`:"");
+  $("urunNot").textContent = URUN.not || "";
+  $("alanlar").innerHTML = URUN.alanlar.map(a=>{
+    if (a.tip === "secim")
+      return `<label for="f_${a.id}">${a.etiket}${a.zorunlu?" *":""}</label><select id="f_${a.id}">`+
+        a.secenekler.map(s=>`<option value="${s.deger}">${s.etiket}</option>`).join("")+`</select>`;
+    const ipucu = [a.max?`En fazla ${a.max} karakter.`:"", a.buyuk_harf?"Baskıda büyük harfe çevrilir.":""].join(" ");
+    return `<label for="f_${a.id}">${a.etiket}${a.zorunlu?" *":""}</label><input id="f_${a.id}" maxlength="${a.max||100}">`+
+      `<span class="gri">${ipucu}</span>`;
+  }).join("");
+  $("urunKart").classList.remove("gizli"); $("listeKart").classList.add("gizli");
+  fontYukle(URUN.google_fonts||[]);
+  const ilk = URUN.alanlar.find(a=>a.tip!=="secim"); if (ilk) $("f_"+ilk.id).focus();
+}
+
+function fontYukle(list){
+  if (!list.length) return;
+  const id = "gf_"+list.join("|");
+  if (document.getElementById(id)) return;
+  const l = document.createElement("link"); l.id=id; l.rel="stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?" + list.map(f=>"family="+f.replace(/ /g,"+")).join("&") + "&display=block";
+  document.head.appendChild(l);
+}
+
+function resim(url){
+  if (!tabanCache[url]) tabanCache[url] = new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>no(new Error("Taban dosyası yüklenemedi: "+url)); i.src=url; });
+  return tabanCache[url];
+}
+
+// ---------------------------------------------------------------- drawing
+const fontStr = (tpl, px) => tpl.replace("{px}", px.toFixed(1));
+function capFont(ctx, tpl, cap){
+  ctx.font = fontStr(tpl,100);
+  const m = ctx.measureText("H");
+  return 100 * cap / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+}
+function inkW(ctx, t){ const m=ctx.measureText(t); return m.actualBoundingBoxLeft + m.actualBoundingBoxRight; }
+
+function circle3([x1,y1],[x2,y2],[x3,y3]){
+  const d = 2*(x1*(y2-y3)+x2*(y3-y1)+x3*(y1-y2));
+  const ux = ((x1*x1+y1*y1)*(y2-y3)+(x2*x2+y2*y2)*(y3-y1)+(x3*x3+y3*y3)*(y1-y2))/d;
+  const uy = ((x1*x1+y1*y1)*(x3-x2)+(x2*x2+y2*y2)*(x1-x3)+(x3*x3+y3*y3)*(x2-x1))/d;
+  return [ux, uy, Math.hypot(x1-ux, y1-uy)];
+}
+
+// Text bent along the arc through three letter centres (jersey name)
+function cizYay(ctx, text, y, renk, tpl){
+  let px = capFont(ctx, tpl, y.harf_yuksekligi);
+  ctx.font = fontStr(tpl, px);
+  // Letters keep a small gap; the font is squeezed/stretched horizontally (sx) so the
+  // sample text has the width it has in the original artwork.
+  let track = 0.04 * y.harf_yuksekligi, sx = 1;
+  const gen = (t, tr) => inkW(ctx, t) + tr*(t.length-1);
+  if (y.kalibrasyon_metni) sx = y.kalibrasyon_genislik / gen(y.kalibrasyon_metni, track);
+  let w = sx * gen(text, track);
+  if (w > y.max_genislik){ const k=y.max_genislik/w; px*=k; track*=k; ctx.font=fontStr(tpl,px); w=sx*gen(text,track); }
+  const [cx,cy,r] = circle3(...y.yay_noktalari);
+  const a1 = Math.atan2(y.yay_noktalari[0][1]-cy, y.yay_noktalari[0][0]-cx);
+  const a3 = Math.atan2(y.yay_noktalari[2][1]-cy, y.yay_noktalari[2][0]-cx);
+  const yon = a3 > a1 ? 1 : -1, amid = (a1+a3)/2;
+  const hm = ctx.measureText("H"), capH = hm.actualBoundingBoxAscent;
+  ctx.fillStyle = renk; ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+  let s = -w/2 + sx*ctx.measureText(text[0]).actualBoundingBoxLeft;
+  for (const ch of text){
+    const adv = ctx.measureText(ch).width;
+    if (ch.trim()){
+      const th = amid + yon*(s+sx*adv/2)/r;
+      ctx.save();
+      ctx.translate(cx + r*Math.cos(th), cy + r*Math.sin(th));
+      ctx.rotate(th + yon*Math.PI/2);
+      ctx.scale(sx, 1);
+      ctx.fillText(ch, -adv/2, capH/2);
+      ctx.restore();
+    }
+    s += sx*(adv + track);
+  }
+}
+
+function prng(seed){ return ()=>{ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function hash(s){ let h=2166136261; for (const c of s){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
+
+function alphaBBox(c){
+  const d = c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+  let x0=c.width,y0=c.height,x1=-1,y1=-1;
+  for (let y=0;y<c.height;y++) for (let x=0;x<c.width;x++) if (d[(y*c.width+x)*4+3]>8){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+  return x1<0 ? null : [x0,y0,x1+1,y1+1];
+}
+
+// Big college letters: fill + stacked outlines + light distress dots (back print)
+function cizVarsity(ctx, text, y, renk, tpl){
+  const px = capFont(ctx, tpl, y.harf_yuksekligi);
+  const kont = [...(y.kontur||[])].sort((a,b)=>b[1]-a[1]);
+  const dis = kont.length ? kont[0][1] : 0;
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  g.font = fontStr(tpl, px);
+  const m = g.measureText(text);
+  const W = Math.ceil(m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 2*dis + 40);
+  const H = Math.ceil(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent + 2*dis + 40);
+  c.width=W; c.height=H;
+  const ox = dis + 20 + m.actualBoundingBoxLeft, oy = dis + 20 + m.actualBoundingBoxAscent;
+  g.font = fontStr(tpl, px); g.textBaseline="alphabetic"; g.lineJoin="round"; g.miterLimit=2;
+  for (const [col,sw] of kont){ g.strokeStyle=col; g.lineWidth=2*sw; g.strokeText(text,ox,oy); g.fillStyle=col; g.fillText(text,ox,oy); }
+  // fill on its own layer so the dots stay inside the letters
+  const f = document.createElement("canvas"); f.width=W; f.height=H; const fg=f.getContext("2d");
+  fg.font = fontStr(tpl, px); fg.textBaseline="alphabetic"; fg.fillStyle=renk; fg.fillText(text,ox,oy);
+  if (y.benek){
+    const rnd = prng(hash(text)); const alan = W*H*0.35; const n = Math.round(alan/2600);
+    fg.globalCompositeOperation = "source-atop"; fg.fillStyle = "rgba(10,10,10,0.75)";
+    for (let i=0;i<n;i++){ fg.beginPath(); fg.arc(rnd()*W, rnd()*H, 2+rnd()*3.5, 0, 2*Math.PI); fg.fill(); }
+    fg.globalCompositeOperation = "source-over";
+  }
+  g.drawImage(f,0,0);
+  const bb = alphaBBox(c); if (!bb) return;
+  let w = bb[2]-bb[0], h = bb[3]-bb[1], sx = 1, sy = 1;
+  const maxw = y.max_genislik + 2*dis;
+  if (w > maxw){ const k = maxw/w, mn = y.min_yatay_olcek||1; if (k >= mn) sx = k; else { sx = k; sy = k/mn; } }  // condense to the limit, then shrink evenly
+  const dw = w*sx, dh = h*sy;
+  ctx.drawImage(c, bb[0], bb[1], w, h, y.merkez_x - dw/2, y.alt_y + dis - dh, dw, dh);
+}
+
+const STIL = {yay: cizYay, varsity: cizVarsity};
+
+// ---------------------------------------------------------------- PNG with 300 dpi (pHYs chunk)
+const CRC = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for (const x of b) c = CRC[(c^x)&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+async function png300(canvas){
+  const blob = await new Promise(ok=>canvas.toBlob(ok,"image/png"));
+  const a = new Uint8Array(await blob.arrayBuffer());
+  const ppm = Math.round(300/0.0254);
+  const body = new Uint8Array(13); const dv = new DataView(body.buffer);
+  body.set([0x70,0x48,0x59,0x73]); dv.setUint32(4,ppm); dv.setUint32(8,ppm); body[12]=1;
+  const ch = new Uint8Array(21); const cv = new DataView(ch.buffer);
+  cv.setUint32(0,9); ch.set(body,4); cv.setUint32(17,crc32(body));
+  const at = 8 + 25;                                // after signature + IHDR
+  const out = new Uint8Array(a.length+21); out.set(a.subarray(0,at)); out.set(ch,at); out.set(a.subarray(at),at+21);
+  return new Blob([out],{type:"image/png"});
+}
+
+const dosyaAdi = s => (s||"").replace(/[^A-Za-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40);
+
+async function olustur(){
+  hata();
+  const degerler = {}, hatalar = [];
+  for (const a of URUN.alanlar){
+    let v = $("f_"+a.id).value.replace(/\s+/g," ").trim();
+    if (a.buyuk_harf) v = v.toUpperCase();
+    if (a.tip !== "secim"){
+      if (a.zorunlu && v.length < (a.min||1)) hatalar.push(`${a.etiket} boş olamaz.`);
+      if (a.max && v.length > a.max) hatalar.push(`${a.etiket} en fazla ${a.max} karakter (${v.length} girildi).`);
+    }
+    degerler[a.id] = v;
+  }
+  if (hatalar.length) return hata(hatalar.join(" "));
+  const btn = $("olustur"); btn.disabled = true; btn.textContent = "Oluşturuluyor…";
+  try{
+    await document.fonts.ready;
+    for (const f of (URUN.google_fonts||[])){ const fam=f.split(":")[0]; await document.fonts.load(`700 50px '${fam}'`); await document.fonts.load(`400 50px '${fam}'`); }
+    const siparis = dosyaAdi($("siparis").value);
+    const isim = dosyaAdi(Object.values(degerler).filter(Boolean).join("_")) || "isimsiz";
+    const etiket = siparis ? `${siparis}_${isim}` : isim;
+    $("indirmeler").innerHTML = ""; $("onizlemeler").innerHTML = "";
+    const linkler = [];
+    for (const yz of URUN.yuzler){
+      const img = await resim(`taban/${PARENT}/${yz.taban.split("/").pop()}`);
+      const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const ctx = c.getContext("2d"); ctx.drawImage(img,0,0);
+      for (const y of yz.yazilar||[]){
+        const t = degerler[y.alan]; if (!t) continue;
+        const renk = degerler[y.renk_alan] || y.renk, tpl = degerler[y.font_alan] || y.font;
+        STIL[y.stil](ctx, t, y, renk, tpl);
+      }
+      const ad = `${etiket}_${SKU}_${yz.ad}.png`;
+      const url = URL.createObjectURL(await png300(c));
+      const a = document.createElement("a"); a.href=url; a.download=ad; a.innerHTML=`<button>${yz.ad} PNG indir</button>`;
+      $("indirmeler").appendChild(a); linkler.push(a);
+      // preview on the shirt colour
+      const p = document.createElement("canvas"); p.width=900; p.height=1080; const pg=p.getContext("2d");
+      pg.fillStyle = SHIRT[RENK] || "#8a8a8a"; pg.fillRect(0,0,900,1080); pg.drawImage(c,0,0,900,1080);
+      $("onizlemeler").insertAdjacentHTML("beforeend", `<div><b>${yz.ad}</b> <span class="gri">${ad}</span><img src="${p.toDataURL("image/jpeg",0.85)}"></div>`);
+    }
+    const hepsi = document.createElement("button"); hepsi.textContent = "Hepsini indir";
+    hepsi.onclick = ()=>linkler.forEach((a,i)=>setTimeout(()=>a.click(), i*400));
+    $("indirmeler").appendChild(hepsi);
+    $("sonucKart").classList.remove("gizli");
+  } catch(e){ hata(e.message); }
+  btn.disabled = false; btn.textContent = "Baskı dosyalarını oluştur";
+}
+
+$("ac").onclick = urunAc;
+$("sku").addEventListener("keydown", e=>{ if (e.key==="Enter") urunAc(); });
+$("olustur").onclick = olustur;
+yukleIndex().then(()=>{ const q = new URLSearchParams(location.search).get("sku"); if (q){ $("sku").value=q; urunAc(); } })
+  .catch(e=>hata("Ürün listesi okunamadı: "+e.message));
+</script>
+</body>
+</html>

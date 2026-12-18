@@ -1,0 +1,51 @@
+EMBROIDERY GENERATOR v1.7  -  lab coat / scrubs name embroidery -> DST (Happy Japan / Tajima)
+
+1. Double-click "Embroidery Generator.html". It opens in Chrome or Edge. No install, no internet needed.
+Three tabs on the left:
+   ORDER        - "Choose order files..." (ZIP, PDF or the .json) or "Choose a folder..." (Mac unzips
+                  downloads into folders - pick that folder). You can also drop files anywhere.
+   (Font lists show every font name written in its own style; picking a font updates the job.)
+   MANUAL TEXT  - type the name/title yourself, choose font, color, icon, line -> "Create DST".
+   LOGO         - drop any PNG/JPG logo -> DST (size: fits inside 4 x 4 in by default).
+
+2. Drop the order files on the left box:
+   - Amazon customization ZIP (best, most exact), and/or
+   - the packing slip PDF (Microsoft Print to PDF also works - it is read with OCR).
+   Several files / several orders at once are OK. If both ZIP and PDF of the same item are dropped, the ZIP is used.
+3. Every placement (Left Pocket, Right Pocket ...) becomes its own job with a preview.
+   You can fix text, font, thread color, icon and divider line, then press Update.
+4. Check the "Happy Japan test" tag:
+   PASS  = virtual sew-out OK (coverage >= 95%, no loose stitches > 7 mm, short stitches < 4%).
+   CHECK = read the reason, change size/font or ask for a check before sewing.
+5. Download DST -> load it on the machine. Worksheet -> print it (thread order, size, stitches, time).
+
+Rules built in:
+- v1.6: letters are cut into satin columns stroke by stroke (ZigZag letter engine), so they keep
+  the font's shape. Script fonts (Great Vibes, Kaushan Script, Rock Salt, Caveat, Shadows Into Light)
+  still use our own engine. Stitch density still comes from letter area x stitches per mm2.
+- Letters are digitized from the font shape: the letter area is calculated exactly (integral),
+  stitch count = stitches per mm2 from our past orders x area. Bold fonts (Anton, Archivo Black,
+  Bebas Neue, Sigmar One, Sanchez, Pacifico) use tatami fill, the others satin.
+- Icons 1-21 and the divider line are the digitizer's files (0-LAB COAT -ICON). They are never re-digitized.
+  The divider is extended to the text length with the digitizer's line settings (3 mm satin).
+- Long text: first narrowed down to 72% width, then made smaller. Below the minimum letter
+  height (Settings) a warning is shown.
+- Helvetica orders are sewn with Arimo (same letter shapes). Verdana or any old font that is not
+  built in: load the font file in "Fonts" (e.g. C:\Windows\Fonts\verdana.ttf). Download is blocked
+  while a font is missing.
+- Great Vibes: minimum 7 mm letter height.
+- Logos (v1.7): before digitizing, the program cleans the logo like our digitizer does:
+  background removed; badge/seal logos get their inner empty areas filled with white thread;
+  white parts inside the logo are kept; at most 6 threads; colors grouped (few color changes);
+  stitches longer than 6.5 mm are split. Tested on 80 past orders: 58 of 80 came out clean
+  (before: 30 of 80). Always look at the preview next to the customer logo before sewing.
+- Logos (v1.1): traced and digitized automatically with the ZigZag engine.
+  If the customer uploaded a logo in the Amazon order, a logo job opens by itself.
+  Size rule: "Fit inside W x H box" (default 4 x 4 in) or "Width fixed, height free".
+  White parts of the logo are left as fabric (on a white coat they look white).
+  "Send to digitizer" / CHECK = shading, gradients, photo-like or tiny detail: do NOT sew,
+  send that logo to the digitizer.
+- Non-embroidery orders in a ZIP (wallets, bottles ...) are skipped with a note.
+
+Third-party: logo engine = ZigZag (github.com/simpsoka/zigzag), Apache License 2.0.
+ZIP fallback = fflate (MIT).

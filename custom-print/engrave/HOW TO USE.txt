@@ -1,0 +1,27 @@
+ENGRAVE GENERATOR - HOW TO USE (Windows / Mac)
+
+1. Open "Engrave Generator.html" in Google Chrome or Microsoft Edge.
+   Windows: double-click the file. If it opens in another program, right-click > Open with > Chrome (or Edge).
+   Mac: right-click > Open With > Google Chrome.
+   No internet and no account needed.
+
+2. In Amazon Seller Central, download today's Custom packing slips (PDF).
+
+3. Click "Choose Files" and select one or more packing slip PDFs.
+   Every item becomes its own job in the Order queue
+   (an order with 3 bottles = 3 jobs: ..._1of3, ..._2of3, ..._3of3).
+
+4. Click "Open" on a job and check the preview:
+   product, listing / style, position, and the customer's text.
+   Fix anything that is wrong before downloading.
+
+5. Download:
+   - "Download AI file" = the open job's .ai file(s).
+   - "Download all waiting (.zip)" = every waiting job's .ai files in one zip.
+   Files are named with the order number. Upload the .ai files to Printnest.
+
+6. After engraving, click "Printed" on the job.
+   "Clear printed" removes finished jobs. The queue is saved on this computer only.
+
+If the program says the PDF has no text inside: download the packing slip again from Seller Central
+(Orders > Print packing slip > Destination: "Save as PDF") and upload that file, or use "Read from pasted text".
