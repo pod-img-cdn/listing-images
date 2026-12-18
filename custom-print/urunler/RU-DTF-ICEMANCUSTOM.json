@@ -1,0 +1,51 @@
+{
+  "parent_sku": "RU-DTF-ICEMANCUSTOM",
+  "ad": "ICEMAN Football — Custom Name (18 sabit)",
+  "magaza": "RusticUnited",
+  "klasor": "magazalar/rusticunited/ICEMANCUSTOM_64000_DTF",
+  "not": "Müşteri yalnız isim verir (Amazon Custom: Custom Name, en fazla 14 karakter). Font ve renk seçimi yok. 18 tasarımın parçası, değişmez.",
+  "google_fonts": ["Barlow Condensed:wght@700", "Graduate"],
+  "alanlar": [
+    {"id": "custom_name", "tip": "metin", "etiket": "Custom Name", "zorunlu": true, "min": 1, "max": 14, "buyuk_harf": true}
+  ],
+  "yuzler": [
+    {
+      "id": "front",
+      "ad": "Front",
+      "taban": "0_Baski/bos/ICEMAN-Front-Blank.png",
+      "yazilar": [
+        {
+          "alan": "custom_name",
+          "stil": "yay",
+          "font": "700 {px}px 'Barlow Condensed'",
+          "renk": "#0a0a0a",
+          "yay_noktalari": [[1857, 1965], [2158, 1872], [2630, 1793]],
+          "harf_yuksekligi": 160,
+          "kalibrasyon_metni": "CUSTOM NAME",
+          "kalibrasyon_genislik": 875,
+          "max_genislik": 900
+        }
+      ]
+    },
+    {
+      "id": "back",
+      "ad": "Back",
+      "taban": "0_Baski/bos/ICEMAN-Back-Blank.png",
+      "yazilar": [
+        {
+          "alan": "custom_name",
+          "stil": "varsity",
+          "font": "400 {px}px 'Graduate'",
+          "renk": "#ffffff",
+          "kontur": [["#0a0a0a", 36], ["#fe4d02", 70]],
+          "benek": true,
+          "merkez_x": 2267,
+          "alt_y": 1069,
+          "harf_yuksekligi": 624,
+          "max_genislik": 3770,
+          "min_yatay_olcek": 0.7
+        }
+      ]
+    }
+  ]
+}
