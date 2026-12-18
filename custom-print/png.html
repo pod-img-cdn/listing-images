@@ -21,7 +21,15 @@
   table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #eee;font-size:14px}
   #liste tr{cursor:pointer}#liste tr:hover td{background:#eff6ff}#liste tr.sec td{background:#dbeafe}
   code{background:#f1f5f9;padding:1px 5px;border-radius:4px}
-  .gizli{display:none}
+  .gizli{display:none !important}
+  .mod{display:flex;gap:8px;margin-bottom:12px}.m{margin:0;background:#e5e7eb;color:#111}.m.on{background:#111827;color:#fff}
+  .iki{display:grid;grid-template-columns:1fr 1fr;gap:24px}.iki2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:760px){.iki{grid-template-columns:1fr}}
+  textarea{font-size:16px;padding:9px 10px;border:1px solid #cbd5e1;border-radius:7px;width:100%;box-sizing:border-box;font-family:inherit}
+  input[type=color]{height:42px;padding:3px}
+  .birak{border:2px dashed #94a3b8;border-radius:9px;padding:22px;text-align:center;cursor:pointer;background:#f8fafc}
+  .birak.ust{border-color:#2563eb;background:#eff6ff}
+  #eOnce,#eSonra{background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/20px 20px}
 </style>
 </head>
 <body>
@@ -29,7 +37,56 @@
 <main>
   <div id="hata" class="hata gizli"></div>
 
-  <div class="kart">
+  <div class="mod">
+    <button class="m on" data-m="liste">Listing siparişi</button>
+    <button class="m" data-m="elle">Elle: resim ve/veya metin</button>
+  </div>
+
+  <div id="elleKart" class="kart gizli">
+    <div class="iki">
+      <div>
+        <label>Müşteri resmi (isteğe bağlı)</label>
+        <div id="birak" class="birak">Resmi buraya bırakın ya da tıklayıp seçin<br><span class="gri">JPG, PNG, WEBP</span></div>
+        <input type="file" id="resimDosya" accept="image/*" class="gizli">
+        <div id="resimBilgi" class="gri"></div>
+        <label for="eYuz">Yüz</label>
+        <select id="eYuz"><option value="Front">Front</option><option value="Back">Back</option></select>
+        <label for="eArka">Arka plan</label>
+        <select id="eArka"><option value="sil">Silinsin (müşteri istediyse)</option><option value="kalsin">Silinmesin</option></select>
+        <label for="eKalite">Kalite yükseltme</label>
+        <select id="eKalite"><option value="oto">Otomatik (küçük resimde yükselt)</option><option value="evet">Her zaman yükselt</option><option value="hayir">Yükseltme</option></select>
+        <div class="iki2">
+          <div><label for="eGen">Baskı genişliği (inç)</label><input id="eGen" type="number" value="11" min="2" max="14" step="0.5"></div>
+          <div><label for="eYuk">En fazla yükseklik (inç)</label><input id="eYuk" type="number" value="14" min="2" max="17" step="0.5"></div>
+        </div>
+      </div>
+      <div>
+        <label for="eMetin">Metin (isteğe bağlı, her satır ayrı)</label>
+        <textarea id="eMetin" rows="3" placeholder="ör. Best Dad Ever"></textarea>
+        <div class="iki2">
+          <div><label for="eFont">Font</label><select id="eFont"></select></div>
+          <div><label for="eRenk">Metin rengi</label><input id="eRenk" type="color" value="#111111"></div>
+        </div>
+        <label for="eKonum">Metnin yeri (resim varsa)</label>
+        <select id="eKonum"><option value="ust">Resmin üstü</option><option value="alt">Resmin altı</option></select>
+        <label for="eSiparis">Sipariş no (isteğe bağlı, dosya adına girer)</label>
+        <input id="eSiparis" placeholder="113-1234567-1234567">
+        <label for="eZemin">Önizleme tişört rengi</label>
+        <select id="eZemin"></select>
+      </div>
+    </div>
+    <button id="eIsle">Baskı dosyasını oluştur</button>
+    <div id="eDurum" class="gri"></div>
+    <div id="eSonuc" class="gizli">
+      <div id="eIndir"></div>
+      <div class="izgara">
+        <div><b>Müşteri resmi (orijinal)</b><img id="eOnce"></div>
+        <div><b>Baskı dosyası</b> <span class="gri" id="eAd"></span><img id="eSonra"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kart" id="araKart">
     <label for="sku">Ara: SKU (tam ya da bir parçası), tasarım kodu veya kelime</label>
     <input id="sku" placeholder="ör. iceman · football · RU-2XL-BLACK-64000-DTF-ICEMANCUSTOM" autofocus autocomplete="off">
     <span class="gri">Yazdıkça aşağıdaki liste süzülür. Bir ürüne tıklayın ya da tek sonuç kaldıysa Enter'a basın.</span>
@@ -308,6 +365,203 @@ async function olustur(){
   } catch(e){ hata(e.message); }
   btn.disabled = false; btn.textContent = "Baskı dosyalarını oluştur";
 }
+
+// ================================================================ Manual mode (Elle)
+// Customer image and/or text -> one 4500x5400 print PNG. Upscaling and background removal
+// run in this browser with open-source models (Swin2SR Apache-2.0, BiRefNet 512 MIT);
+// the customer image never leaves the computer.
+const TJS = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
+const MODEL_BG = "onnx-community/BiRefNet_512x512-ONNX";   // 512 input fits browser memory
+const MODEL_X4 = "Xenova/swin2SR-realworld-sr-x4-64-bsrgan-psnr";
+const MODEL_X2 = "Xenova/swin2SR-classical-sr-x2-64";
+const FONTLAR = [  // [label, css family, weight, google family spec]
+  ["Anton (kalın blok)", "Anton", 400, "Anton"], ["Bebas Neue", "Bebas Neue", 400, "Bebas Neue"],
+  ["Oswald", "Oswald", 700, "Oswald:wght@700"], ["Montserrat Black", "Montserrat", 900, "Montserrat:wght@900"],
+  ["Graduate (kolej)", "Graduate", 400, "Graduate"], ["Alfa Slab One", "Alfa Slab One", 400, "Alfa Slab One"],
+  ["Playfair Display", "Playfair Display", 700, "Playfair Display:wght@700"], ["Pacifico (el yazısı)", "Pacifico", 400, "Pacifico"],
+  ["Great Vibes (zarif)", "Great Vibes", 400, "Great Vibes"], ["Permanent Marker", "Permanent Marker", 400, "Permanent Marker"],
+];
+let EL_RESIM = null, EL_AD = "", TJS_MOD = null, PIPE_CPU_BG = false;
+const PIPE = {};
+
+function modSec(m){
+  document.querySelectorAll(".m").forEach(b=>b.classList.toggle("on", b.dataset.m===m));
+  const elle = m === "elle";
+  $("elleKart").classList.toggle("gizli", !elle);
+  $("araKart").classList.toggle("gizli", elle);
+  $("listeKart").classList.toggle("gizli", elle);
+  $("urunKart").classList.toggle("gizli", elle || !URUN);
+  if (elle) $("sonucKart").classList.add("gizli");
+  if (elle) fontYukle(FONTLAR.map(f=>f[3]));
+}
+function durum(t){ $("eDurum").textContent = t || ""; }
+const bekle = () => new Promise(r=>setTimeout(r,0));
+
+async function tjs(){
+  if (!TJS_MOD){ TJS_MOD = await import(TJS); TJS_MOD.env.allowLocalModels = false; }
+  return TJS_MOD;
+}
+async function boru(gorev, model, cpu){
+  if (!PIPE[model]){
+    const T = await tjs();
+    const gpu = !!navigator.gpu && !cpu;     // Swin2SR fails on WebGPU (buffer shape reuse) -> runs on CPU
+    const yuk = {};
+    PIPE[model] = T.pipeline(gorev, model, {
+      device: gpu ? "webgpu" : "wasm", dtype: gpu ? "fp16" : "fp32",
+      progress_callback: p => { if (p.status==="progress" && p.total){ yuk[p.file]=[p.loaded,p.total];
+        const l=Object.values(yuk).reduce((a,v)=>a+v[0],0), t=Object.values(yuk).reduce((a,v)=>a+v[1],0);
+        durum(`Model indiriliyor (ilk sefer): ${(l/1e6).toFixed(0)} / ${(t/1e6).toFixed(0)} MB`); } },
+    }).catch(e=>{ delete PIPE[model]; throw e; });
+  }
+  return PIPE[model];
+}
+
+function resimOku(file){
+  return new Promise((ok,no)=>{ const u=URL.createObjectURL(file), i=new Image();
+    i.onload=()=>{ const c=document.createElement("canvas"); c.width=i.naturalWidth; c.height=i.naturalHeight; c.getContext("2d").drawImage(i,0,0); ok(c); };
+    i.onerror=()=>no(new Error("Resim açılamadı.")); i.src=u; });
+}
+function alfaVar(c){ const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data; for (let i=3;i<d.length;i+=4) if (d[i]<250) return true; return false; }
+
+// Super-resolution in overlapping tiles so large images fit in memory
+async function buyut(src, olcek){
+  const up = await boru("image-to-image", olcek===4 ? MODEL_X4 : MODEL_X2, true);
+  const T = await tjs();
+  const TILE = 192, PAD = 12, W = src.width, H = src.height;
+  const out = document.createElement("canvas"); out.width = W*olcek; out.height = H*olcek;
+  const og = out.getContext("2d");
+  const nx = Math.ceil(W/TILE), ny = Math.ceil(H/TILE); let k = 0;
+  for (let ty=0; ty<ny; ty++) for (let tx=0; tx<nx; tx++){
+    const x0=tx*TILE, y0=ty*TILE, x1=Math.min(W,x0+TILE), y1=Math.min(H,y0+TILE);
+    const px0=Math.max(0,x0-PAD), py0=Math.max(0,y0-PAD), px1=Math.min(W,x1+PAD), py1=Math.min(H,y1+PAD);
+    const t = document.createElement("canvas"); t.width=px1-px0; t.height=py1-py0;
+    t.getContext("2d").drawImage(src, px0, py0, t.width, t.height, 0, 0, t.width, t.height);
+    const r = await up(T.RawImage.fromCanvas(t));
+    const rc = (Array.isArray(r) ? r[0] : r).toCanvas();
+    // the model may pad its input; keep only the part that belongs to this tile
+    og.drawImage(rc, (x0-px0)*olcek, (y0-py0)*olcek, (x1-x0)*olcek, (y1-y0)*olcek, x0*olcek, y0*olcek, (x1-x0)*olcek, (y1-y0)*olcek);
+    k++; durum(`Kalite yükseltiliyor (${olcek}x): ${Math.round(100*k/(nx*ny))}%`); await bekle();
+  }
+  return out;
+}
+
+async function arkaPlanSil(src){
+  const T = await tjs();
+  durum("Arka plan siliniyor…"); await bekle();
+  let r;
+  try { const bg = await boru("background-removal", MODEL_BG, PIPE_CPU_BG); r = await bg(T.RawImage.fromCanvas(src)); }
+  catch(e){   // some GPUs hit WebGPU limits (storage buffers) -> run the same model on CPU
+    delete PIPE[MODEL_BG]; PIPE_CPU_BG = true;
+    durum("Ekran kartı desteklemedi, işlemciyle siliniyor (daha yavaş)…"); await bekle();
+    const bg = await boru("background-removal", MODEL_BG, true); r = await bg(T.RawImage.fromCanvas(src)); }
+  const c = (Array.isArray(r) ? r[0] : r).toCanvas();
+  // clean faint halo pixels left by the mask
+  const g = c.getContext("2d"), id = g.getImageData(0,0,c.width,c.height), d = id.data;
+  for (let i=3;i<d.length;i+=4){ if (d[i]<14) d[i]=0; else if (d[i]>242) d[i]=255; }
+  g.putImageData(id,0,0);
+  return c;
+}
+
+function kirp(c){ const b = alphaBBox(c); if (!b) return c; const o=document.createElement("canvas"); o.width=b[2]-b[0]; o.height=b[3]-b[1]; o.getContext("2d").drawImage(c,b[0],b[1],o.width,o.height,0,0,o.width,o.height); return o; }
+
+// One text block: every line is scaled to the given width (capped so short lines do not get huge)
+function metinBlok(satirlar, f, renk, genislik){
+  const tpl = `${f[2]} {px}px '${f[1]}'`;
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  const parcalar = satirlar.map(s=>{
+    g.font = fontStr(tpl, 200); const m = g.measureText(s);
+    const w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    let px = 200 * genislik / w; px = Math.min(px, 200 * (genislik*0.18) / h);   // a line is at most 18% of the width tall
+    g.font = fontStr(tpl, px); const n = g.measureText(s);
+    return {s, px, asc:n.actualBoundingBoxAscent, desc:n.actualBoundingBoxDescent, l:n.actualBoundingBoxLeft, w:n.actualBoundingBoxLeft+n.actualBoundingBoxRight};
+  });
+  const ara = Math.round(genislik*0.035);
+  c.width = Math.ceil(genislik); c.height = Math.ceil(parcalar.reduce((a,p)=>a+p.asc+p.desc,0) + ara*(parcalar.length-1));
+  let y = 0;
+  for (const p of parcalar){ g.font = fontStr(tpl, p.px); g.fillStyle = renk; g.textBaseline = "alphabetic";
+    g.fillText(p.s, (c.width - p.w)/2 + p.l, y + p.asc); y += p.asc + p.desc + ara; }
+  return c;
+}
+
+async function elleOlustur(){
+  hata(); $("eSonuc").classList.add("gizli");
+  const satirlar = $("eMetin").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if (!EL_RESIM && !satirlar.length) return hata("Resim seçin ya da metin yazın.");
+  const btn = $("eIsle"); btn.disabled = true;
+  try{
+    const W = 4500, H = 5400, KUTU_W = Math.min(14, +$("eGen").value||11)*300, KUTU_H = Math.min(17, +$("eYuk").value||14)*300, UST = 150;
+    let resim = null;
+    if (EL_RESIM){
+      resim = EL_RESIM; const uzun = Math.max(resim.width, resim.height), secim = $("eKalite").value;
+      // enough pixels for the print box at 300 dpi -> no upscaling needed
+      const gerek = Math.max(KUTU_W, KUTU_H) * 0.75;
+      let olcek = 0;
+      if (secim==="evet") olcek = uzun <= 1100 ? 4 : 2;
+      else if (secim==="oto" && uzun < gerek) olcek = uzun <= 1100 ? 4 : (uzun <= 2600 ? 2 : 0);
+      const alfa = alfaVar(resim);
+      if (olcek){
+        let kaynak = resim;
+        if (alfa){ kaynak = document.createElement("canvas"); kaynak.width=resim.width; kaynak.height=resim.height;
+          const kg=kaynak.getContext("2d"); kg.fillStyle="#fff"; kg.fillRect(0,0,resim.width,resim.height); kg.drawImage(resim,0,0); }
+        let b = await buyut(kaynak, olcek);
+        if (alfa){ const a=document.createElement("canvas"); a.width=b.width; a.height=b.height; const ag=a.getContext("2d");
+          ag.imageSmoothingQuality="high"; ag.drawImage(resim,0,0,b.width,b.height); ag.globalCompositeOperation="source-in"; ag.drawImage(b,0,0); b=a; }
+        resim = b;
+      }
+      if ($("eArka").value === "sil") resim = await arkaPlanSil(resim);
+      resim = kirp(resim);
+    }
+    durum("Yerleştiriliyor…"); await bekle();
+    const f = FONTLAR[+$("eFont").value] || FONTLAR[0];
+    if (satirlar.length) await document.fonts.load(`${f[2]} 80px '${f[1]}'`);
+    // block = text + image (text above by default), scaled to the print box, top-centred
+    const genislik = resim ? resim.width : KUTU_W;
+    const metin = satirlar.length ? metinBlok(satirlar, f, $("eRenk").value, genislik) : null;
+    const bosluk = metin && resim ? Math.round(genislik*0.04) : 0;
+    const parcalar = metin && resim ? ($("eKonum").value==="alt" ? [resim, metin] : [metin, resim]) : [resim || metin];
+    const bw = Math.max(...parcalar.map(p=>p.width)), bh = parcalar.reduce((a,p)=>a+p.height,0) + bosluk;
+    const k = Math.min(KUTU_W/bw, KUTU_H/bh);
+    const c = document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d");
+    g.imageSmoothingQuality = "high";
+    let y = UST;
+    for (const p of parcalar){ const pw=p.width*k, ph=p.height*k; g.drawImage(p, (W-pw)/2, y, pw, ph); y += ph + bosluk*k; }
+    // low-resolution warning: source pixels per printed inch
+    let uyari = "";
+    if (resim){ const dpi = Math.round(resim.width / (resim.width*k/300)); if (dpi < 150) uyari = ` · DİKKAT: resim baskıda ${dpi} dpi'ye denk geliyor, bulanık çıkabilir.`; }
+    const sip = dosyaAdi($("eSiparis").value), ad = `${sip?sip+"_":""}${dosyaAdi(satirlar.join("_"))||dosyaAdi(EL_AD)||"custom"}_${$("eYuz").value}.png`;
+    const url = URL.createObjectURL(await png300(c));
+    $("eIndir").innerHTML = `<a href="${url}" download="${ad}"><button>${$("eYuz").value} PNG indir</button></a>`;
+    $("eAd").textContent = ad + uyari;
+    const p = document.createElement("canvas"); p.width=900; p.height=1080; const pg=p.getContext("2d");
+    pg.fillStyle = $("eZemin").value; pg.fillRect(0,0,900,1080); pg.drawImage(c,0,0,900,1080);
+    $("eSonra").src = p.toDataURL("image/jpeg",0.88);
+    $("eOnce").src = EL_RESIM ? EL_RESIM.toDataURL("image/png") : "";
+    $("eOnce").parentElement.classList.toggle("gizli", !EL_RESIM);
+    $("eSonuc").classList.remove("gizli"); durum("Hazır." + uyari);
+  } catch(e){ hata("İşlem başarısız: " + e.message); durum(""); }
+  btn.disabled = false;
+}
+
+async function resimSec(file){
+  if (!file) return;
+  try{ EL_RESIM = await resimOku(file); EL_AD = file.name.replace(/\.[^.]+$/,"");
+    $("resimBilgi").textContent = `${file.name} · ${EL_RESIM.width}×${EL_RESIM.height} px`; $("birak").textContent = "Resim seçildi (değiştirmek için tıklayın)"; }
+  catch(e){ hata(e.message); }
+}
+(function elleKur(){
+  $("eFont").innerHTML = FONTLAR.map((f,i)=>`<option value="${i}">${f[0]}</option>`).join("");
+  $("eZemin").innerHTML = Object.entries({"Siyah":"#141414","Beyaz":"#f4f4f4","Lacivert":"#1d2740","Kırmızı":"#b3192b","Gri":"#9a9a9a","Kum":"#d8c7a4","Orman yeşili":"#244a33"})
+    .map(([a,v])=>`<option value="${v}">${a}</option>`).join("");
+  const b = $("birak");
+  b.onclick = () => $("resimDosya").click();
+  $("resimDosya").onchange = e => resimSec(e.target.files[0]);
+  b.ondragover = e => { e.preventDefault(); b.classList.add("ust"); };
+  b.ondragleave = () => b.classList.remove("ust");
+  b.ondrop = e => { e.preventDefault(); b.classList.remove("ust"); resimSec(e.dataTransfer.files[0]); };
+  $("eYuz").onchange = () => { $("eGen").value = $("eYuz").value==="Back" ? 12 : 11; };
+  $("eIsle").onclick = elleOlustur;
+  document.querySelectorAll(".m").forEach(x=>x.onclick=()=>modSec(x.dataset.m));
+})();
 
 $("sku").addEventListener("input", ()=>listele());
 $("sku").addEventListener("keydown", e=>{ if (e.key==="Enter") urunAc(); });
