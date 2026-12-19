@@ -119,6 +119,7 @@ function home(){ $('app').innerHTML=`<div class="home"><h2>Ürünler</h2><div cl
  Object.values(P).map(x=>`<div class="card" onclick="nav('${x.parent}/musteri')">${x.kapak?`<img src="${x.kapak}">`:'<img>'}<div><b>${esc(x.parent)}</b><br><span class="small">${esc(x.marka)} · ${esc(x.urun)}</span></div></div>`).join('')+'</div></div>'}
 function bar(v){return `<div class="vt"><button class="${v=='m'?'on':''}" onclick="nav('${p.parent}/musteri')">Müşteri görünümü</button><button class="${v=='c'?'on':''}" onclick="nav('${p.parent}/calisan')">Custom Service</button><span class="small" style="margin-left:auto;align-self:center">${esc(p.parent)} · ${esc(p.marka)}</span>${pkz('hepsi',esc(p.parent)+' Listing Paketi indir','pk')}</div><div id="pkmsg" class="pkmsg" hidden></div>`}
 const nice=c=>c.replace(/-/g,' ');
+const oneSz=()=>p.bedenler.length==1&&/^one size$/i.test(p.bedenler[0]);
 const price=()=>p.secenek?Number(p.secenek.taban_fiyat).toFixed(2):(p.custom&&p.custom.secim)?Number(p.fiyat[p.custom.secim.bedenler[st.cz||0]]??p.fiyat[p.bedenler[0]]).toFixed(2):Number(p.fiyat[p.bedenler[st.s]]).toFixed(2);
 function customer(){
  const g=p.gallery[st.c]||[];
@@ -129,7 +130,7 @@ function customer(){
  <div class="rating"><span class="stars">☆☆☆☆☆</span> New listing</div><hr>
  <div class="price"><sup>$</sup>${price()}</div>
  ${p.secenek?`<div class="small" style="margin:8px 0">Size, color and Print or Embroidery are chosen in <b>Customize Now</b>.</div><hr>`:p.custom&&p.custom.secim?`<div class="small" style="margin:8px 0">Color and size are chosen in <b>Customize Now</b>.</div><hr>`:`<div class="lab">Color: <b>${esc(nice(st.c))}</b></div><div class="sw">${p.renkler.map(c=>`<div title="${esc(c)}" class="${c==st.c?'on':''}" onclick="st.c='${c}';st.img=0;customer()">${first(c)?`<img src="${first(c)}">`:esc(c)}</div>`).join('')}</div>
- <div class="lab">Size: <b>${esc(p.bedenler[st.s])}</b></div><div class="sz">${p.bedenler.map((s,i)=>`<button class="${i==st.s?'on':''}" onclick="st.s=${i};customer()">${esc(s)}</button>`).join('')}</div><hr>`}
+ ${oneSz()?'':`<div class="lab">Size: <b>${esc(p.bedenler[st.s])}</b></div><div class="sz">${p.bedenler.map((s,i)=>`<button class="${i==st.s?'on':''}" onclick="st.s=${i};customer()">${esc(s)}</button>`).join('')}</div><hr>`}`}
  <b>About this item</b><ul class="b">${p.bullets.map(b=>'<li>'+esc(b)+'</li>').join('')}</ul></div>
  <div class="buy"><div class="price"><sup>$</sup>${price()}</div><div class="small">FREE Returns</div><div class="green">In Stock</div><div class="small">Ships from and sold by ${esc(p.marka)}.</div>
  ${p.secenek||p.stil?`<button class="btn cust" onclick="openS()">Customize Now</button><button class="btn cart off">Add to Cart</button><div class="small">Customization required before adding to cart.</div>${st.added2?`<div class="done"><b>Added to cart (preview).</b><br>${esc(st.added2)}</div>`:''}`:p.custom?`<button class="btn cust" onclick="openC()">Customize Now</button><button class="btn cart off">Add to Cart</button><div class="small">Customization required before adding to cart.</div>${st.added?`<div class="done"><b>Added to cart (preview).</b><br>${esc((p.custom.secim?nice(st.c)+', '+p.custom.secim.bedenler[st.cz||0]+' | ':'')+Object.entries(st.sec).map(([k,v])=>k+': '+lbl(v)).join(' | '))}</div>`:''}`:'<button class="btn cart">Add to Cart</button>'}</div></div>`}
@@ -162,7 +163,7 @@ const C0=()=>p.custom||{};function totals(){let s=Number(price()),rows=[];for(co
 const lbl=v=>(v.icon>=0?p.custom.icons[v.icon].ad:'None')+(v.text?' · "'+v.text+'"':'');
 function buildSteps(open){const C=p.custom;
  const Z=C.secim,zb=Z?Z.bedenler[st.cz||0]:p.bedenler[st.s];
- $('sel').textContent=Z?'':nice(st.c)+' · '+p.bedenler[st.s]+' (renk/bedeni ürün sayfasında değiştir)';
+ $('sel').textContent=Z?'':nice(st.c)+(oneSz()?' (rengi':' · '+p.bedenler[st.s]+' (renk/bedeni')+' ürün sayfasında değiştir)';
  $('sumbase').textContent=nice(st.c)+', '+zb+' – $'+price();setTimeout(totals);
  let h='',i=0;open=open||[Z?'_renk':Object.keys(C.sections)[0]];
  if(Z){i=2;const tg=`onclick="this.parentElement.classList.toggle('open')"`;
